@@ -503,3 +503,43 @@ tbody tr:last-child td {
         grid-template-columns: 1fr;
     }
 }
+
+.badge-situacao {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.badge-situacao.aprovado {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.badge-situacao.reprovado {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.badge-situacao.incompleto {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+#desempenhoDisciplinas {
+    margin-bottom: 35px;
+}
+
+#desempenhoDisciplinas .tabela-container {
+    margin-bottom: 25px;
+}
+
+.detalhes h3 {
+    color: var(--azul-escuro);
+    margin-bottom: 10px;
+}
+
+.detalhes h4 {
+    color: var(--texto-principal);
+}

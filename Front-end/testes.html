@@ -1,0 +1,287 @@
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Testes - Sistema A+</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f7f6;
+            padding: 30px;
+            color: #222;
+        }
+
+        h1 { color: #087f5b; }
+
+        .resumo, .teste {
+            background: white;
+            padding: 15px;
+            margin: 12px 0;
+            border-radius: 8px;
+        }
+
+        .passou { color: #16803c; }
+        .falhou { color: #dc2626; }
+        .pendente { color: #b7791f; }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Testes do Sistema A+ Acadêmico</h1>
+    <div id="resumo" class="resumo">Executando testes...</div>
+    <div id="resultados"></div>
+
+    <script type="module">
+        import {
+            mediaNotas,
+            percentualFrequencia,
+            situacaoAcademica,
+            relatorioDesempenho,
+            relatorioPorDisciplina
+        } from "./calculos.js";
+
+        const resultados = document.getElementById("resultados");
+        const resumo = document.getElementById("resumo");
+
+        let aprovados = 0;
+        let falhas = 0;
+
+        function testar(nome, callback) {
+            try {
+                const detalhes = callback();
+
+                aprovados++;
+
+                resultados.innerHTML += `
+                    <div class="teste">
+                        <strong class="passou">✓ PASSOU</strong>
+                        <p>${nome}</p>
+                        <pre>${JSON.stringify(detalhes, null, 2)}</pre>
+                    </div>
+                `;
+            } catch (erro) {
+                falhas++;
+
+                resultados.innerHTML += `
+                    <div class="teste">
+                        <strong class="falhou">✗ FALHOU</strong>
+                        <p>${nome}</p>
+                        <pre>${erro.message}</pre>
+                    </div>
+                `;
+            }
+        }
+
+        function verificar(condicao, mensagem) {
+            if (!condicao) throw new Error(mensagem);
+        }
+
+        function igual(obtido, esperado, mensagem) {
+            verificar(
+                Object.is(obtido, esperado),
+                `${mensagem}: esperado ${esperado}, recebido ${obtido}`
+            );
+        }
+
+        function aproximado(obtido, esperado, mensagem) {
+            verificar(
+                typeof obtido === "number" &&
+                Math.abs(obtido - esperado) < 0.000001,
+                `${mensagem}: esperado ${esperado}, recebido ${obtido}`
+            );
+        }
+
+        // TESTE 1
+        testar("Teste 1 - Nota nula", () => {
+            igual(mediaNotas([null, null]), null, "Média sem notas");
+            igual(mediaNotas([null, 8]), 8, "Média ignorando nota nula");
+            igual(
+                situacaoAcademica(null, 0.9),
+                "INCOMPLETO",
+                "Situação sem média"
+            );
+
+            return {
+                primeiraMedia: mediaNotas([null, null]),
+                segundaMedia: mediaNotas([null, 8]),
+                situacao: situacaoAcademica(null, 0.9)
+            };
+        });
+
+        // TESTE 2
+        testar("Teste 2 - Frequência nula ou inválida", () => {
+            igual(percentualFrequencia(null, 40), null, "Presenças nulas");
+            igual(percentualFrequencia(30, null), null, "Aulas nulas");
+            igual(percentualFrequencia(30, 0), null, "Zero aulas");
+
+            igual(
+                situacaoAcademica(8, null),
+                "INCOMPLETO",
+                "Frequência desconhecida"
+            );
+
+            return {
+                frequencia1: percentualFrequencia(null, 40),
+                frequencia2: percentualFrequencia(30, null),
+                frequencia3: percentualFrequencia(30, 0),
+                situacao: situacaoAcademica(8, null)
+            };
+        });
+
+        // TESTE 3
+        testar("Teste 3 - Frequência mínima de 75%", () => {
+            aproximado(
+                percentualFrequencia(30, 40),
+                0.75,
+                "Frequência mínima"
+            );
+
+            igual(
+                situacaoAcademica(8, 0.70),
+                "REPROVADO_FALTA",
+                "Reprovação por falta"
+            );
+
+            igual(
+                situacaoAcademica(5, 0.50),
+                "REPROVADO_FALTA",
+                "Prioridade da reprovação por falta"
+            );
+
+            return {
+                frequencia: percentualFrequencia(30, 40),
+                situacao1: situacaoAcademica(8, 0.70),
+                situacao2: situacaoAcademica(5, 0.50)
+            };
+        });
+
+        // TESTE 4
+        testar("Teste 4 - Média mínima de 7,0", () => {
+            igual(
+                situacaoAcademica(6.9, 0.90),
+                "REPROVADO_MEDIA",
+                "Média abaixo de 7"
+            );
+
+            igual(
+                situacaoAcademica(7, 0.90),
+                "APROVADO",
+                "Média exatamente 7"
+            );
+
+            igual(
+                situacaoAcademica(8, 0.75),
+                "APROVADO",
+                "Frequência exatamente 75%"
+            );
+
+            return {
+                situacao1: situacaoAcademica(6.9, 0.90),
+                situacao2: situacaoAcademica(7, 0.90),
+                situacao3: situacaoAcademica(8, 0.75)
+            };
+        });
+
+        // TESTE 5
+        testar("Teste 5 - Estudante e disciplina desconhecidos", () => {
+            const resultado = relatorioDesempenho({
+                estudantes: [],
+                disciplinas: [],
+                matriculas: [{
+                    id: 1,
+                    estudante_id: 99,
+                    disciplina_codigo: "XX999",
+                    semestre: 1
+                }],
+                frequencias: [],
+                notas: []
+            });
+
+            igual(resultado.length, 1, "Quantidade de registros");
+            igual(resultado[0].estudante, "Estudante 99", "Nome padrão");
+            igual(resultado[0].disciplina, "XX999", "Disciplina padrão");
+
+            return resultado[0];
+        });
+
+        // TESTE 6
+        testar("Teste 6 - Relatório por disciplina", () => {
+            const registros = [
+                {
+                    disciplinaCodigo: "CC101",
+                    disciplina: "Algoritmos",
+                    estudante: "Ana",
+                    media: 8,
+                    frequencia: 0.90,
+                    situacao: "APROVADO"
+                },
+                {
+                    disciplinaCodigo: "CC101",
+                    disciplina: "Algoritmos",
+                    estudante: "Bruno",
+                    media: 6,
+                    frequencia: 0.90,
+                    situacao: "REPROVADO_MEDIA"
+                },
+                {
+                    disciplinaCodigo: "CC101",
+                    disciplina: "Algoritmos",
+                    estudante: "Carlos",
+                    media: 9,
+                    frequencia: 0.50,
+                    situacao: "REPROVADO_FALTA"
+                },
+                {
+                    disciplinaCodigo: "CC101",
+                    disciplina: "Algoritmos",
+                    estudante: "Daniela",
+                    media: null,
+                    frequencia: null,
+                    situacao: "INCOMPLETO"
+                }
+            ];
+
+            const relatorio = relatorioPorDisciplina(registros)[0];
+
+            igual(relatorio.totalAlunos, 4, "Total de alunos");
+            igual(relatorio.aprovados, 1, "Aprovados");
+            igual(relatorio.reprovadosPorMedia, 1, "Reprovados por média");
+            igual(relatorio.reprovadosPorFalta, 1, "Reprovados por falta");
+            igual(relatorio.incompletos, 1, "Incompletos");
+            igual(relatorio.reprovados.length, 2, "Lista de reprovados");
+
+            aproximado(
+                relatorio.mediaTurma,
+                23 / 3,
+                "Média da turma ignorando nulos"
+            );
+
+            return relatorio;
+        });
+
+        // TESTE 9 - AINDA NÃO IMPLEMENTADO
+        resultados.innerHTML += `
+            <div class="teste">
+                <strong class="pendente">⚠ PENDENTE</strong>
+                <p>Teste 9 - Normalização das escalas 0–10 e 0–100</p>
+                <p>Depende da implementação do normalization.py e da integração.</p>
+            </div>
+        `;
+
+        resumo.innerHTML = `
+            <h2>Resultado dos testes</h2>
+            <p class="passou">Passaram: ${aprovados}</p>
+            <p class="falhou">Falharam: ${falhas}</p>
+            <p>Pendentes: 1</p>
+            <h3>${falhas === 0 ? "Testes executados com sucesso!" : "Existem falhas para corrigir."}</h3>
+        `;
+    </script>
+
+</body>
+</html>
